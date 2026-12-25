@@ -6,6 +6,7 @@ export interface Sock {
   ev: { on(event: string, cb: (...a: any[]) => void): void }
   sendMessage(jid: string, content: any): Promise<{ key?: { id?: string | null } } | undefined>
   end?(e?: Error): void
+  user?: { id?: string; name?: string }   // set by Baileys once the number is linked
 }
 export type MakeSocket = (id: string, authDir: string) => Promise<Sock>
 export type GatewayEvent =
@@ -63,9 +64,11 @@ export class SessionManager {
 
   private set(id: string, e: Entry, state: State) { if (e.state !== state) { e.state = state; this.emit({ type: 'status', session: id, state }) } }
 
-  status(id: string): { state: State; qr?: string } {
+  status(id: string): { state: State; qr?: string; phone: string | null; name: string | null } {
     const e = this.sessions.get(id)
-    return e ? { state: e.state, qr: e.qr } : { state: 'none' }
+    if (!e) return { state: 'none', phone: null, name: null }
+    const jid = e.state === 'open' ? e.sock?.user?.id : undefined   // "919876543210:7@s.whatsapp.net"
+    return { state: e.state, qr: e.qr, phone: jid ? jid.split('@')[0].split(':')[0] : null, name: (e.state === 'open' && e.sock?.user?.name) || null }
   }
   socket(id: string) { const e = this.sessions.get(id); return e?.state === 'open' ? e.sock : undefined }
   list() { return [...this.sessions.entries()].map(([id, e]) => ({ id, state: e.state })) }

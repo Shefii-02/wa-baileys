@@ -9,7 +9,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bg-'))
 test('qr → open', async () => {
   const f = fakeSock(); const m = new SessionManager({ dataDir: tmp(), makeSocket: async () => f.sock })
   await m.start('a'); f.ee.emit('connection.update', { qr: 'QR' })
-  expect(m.status('a')).toEqual({ state: 'qr', qr: 'QR' })
+  expect(m.status('a')).toEqual({ state: 'qr', qr: 'QR', phone: null, name: null })
   f.ee.emit('connection.update', { connection: 'open' })
   expect(m.status('a').state).toBe('open'); expect(m.socket('a')).toBe(f.sock)
 })

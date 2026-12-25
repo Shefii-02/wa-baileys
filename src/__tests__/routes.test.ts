@@ -43,3 +43,16 @@ test('send/media refuses non-https, localhost and private / metadata addresses',
   }
   expect(f.sent).toHaveLength(0)
 })
+
+test('GET session reports the linked phone number and name once open', async () => {
+  const { f, app } = await open();
+  (f.sock as any).user = { id: '919876543210:7@s.whatsapp.net', name: 'Asha Shop' }
+  const r = await request(app).get('/sessions/s').set('X-API-Key', 'k')
+  expect(r.body).toMatchObject({ ok: true, state: 'open', phone: '919876543210', name: 'Asha Shop' })
+})
+test('GET session has no phone before the number is linked', async () => {
+  const m = new SessionManager({ dataDir: '/tmp/bg-r3', makeSocket: async () => fakeSock().sock })
+  await m.start('s')
+  const r = await request(createApp({ sessions: m, apiKey: () => 'k' })).get('/sessions/s').set('X-API-Key', 'k')
+  expect(r.body.phone).toBeNull()
+})

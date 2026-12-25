@@ -15,7 +15,7 @@ export function sessionRoutes(sessions: SessionManager): Router {
   })
   r.get('/:id', async (q, res) => {
     const s = sessions.status(q.params.id)
-    res.json({ ok: true, state: s.state, qr: s.qr ? await QRCode.toDataURL(s.qr) : null })
+    res.json({ ok: true, state: s.state, qr: s.qr ? await QRCode.toDataURL(s.qr) : null, phone: s.phone, name: s.name })
   })
   r.delete('/:id', (q, res) => { sessions.remove(q.params.id); res.json({ ok: true }) })
 
