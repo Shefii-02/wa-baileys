@@ -34,20 +34,25 @@ export class SessionManager {
   async start(id: string, phone?: string): Promise<void> {
     if (!/^[A-Za-z0-9_-]{1,64}$/.test(id)) throw new Error('invalid session id')
     const entry: Entry = this.sessions.get(id) ?? { state: 'none', attempt: 0 }
+    if (entry.state === 'open' && entry.sock) return   // already linked: a second socket on the same login would knock the first off
     this.sessions.set(id, entry)
+    const prev = entry.sock                            // starting again (New code / Link now): retire the old socket first
+    if (prev) { entry.sock = undefined; try { prev.end?.() } catch { /* already closed */ } }
     entry.removed = false
     if (phone) entry.pairPhone = phone.replace(/\D/g, '')
     entry.pairingCode = undefined
     let asked = false   // one pairing code per socket
     this.set(id, entry, 'connecting')
     const sock = await this.opts.makeSocket(id, this.authDir(id))
+    if (entry.sock) { const racing = entry.sock; entry.sock = undefined; try { racing.end?.() } catch { /* already closed */ } }   // a concurrent start got there first
     entry.sock = sock
     sock.ev.on('connection.update', (u: any) => {
+      if (entry.sock !== sock) return                  // an event from a socket that has been replaced
       if (u.qr) {
         entry.qr = u.qr; this.set(id, entry, 'qr')
         if (entry.pairPhone && !asked && sock.requestPairingCode) {
           asked = true
-          sock.requestPairingCode(entry.pairPhone).then(code => { entry.pairingCode = code }).catch(e => console.log(`session ${id} pairing code failed: ${e?.message ?? e}`))
+          sock.requestPairingCode(entry.pairPhone).then(code => { if (entry.sock === sock) entry.pairingCode = code }).catch(e => console.log(`session ${id} pairing code failed: ${e?.message ?? e}`))
         }
       }
       if (u.connection === 'open') { entry.qr = undefined; entry.pairingCode = undefined; entry.attempt = 0; this.set(id, entry, 'open') }
@@ -68,6 +73,7 @@ export class SessionManager {
       }
     })
     sock.ev.on('messages.upsert', (m: any) => {
+      if (entry.sock !== sock) return
       for (const message of m?.messages ?? []) this.emit({ type: 'message', session: id, message })
     })
   }

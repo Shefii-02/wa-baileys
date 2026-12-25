@@ -59,3 +59,44 @@ test('a new socket after a close asks for a new pairing code', async () => {
   await new Promise(r => setTimeout(r, 30)); socks[1].ee.emit('connection.update', { qr: 'Q2' }); await new Promise(r => setTimeout(r, 10))
   expect(m.status('a').pairingCode).toBe('CODE2')   // CODE1 came from the first socket
 })
+
+const wait = (ms: number) => new Promise(r => setTimeout(r, ms))
+function twoSockets(codes?: Array<() => Promise<string>>) {
+  const socks: any[] = []
+  const make = async () => {
+    const f = fakeSock(); const i = socks.length
+    ;(f.sock as any).end = jest.fn(); (f.sock as any).requestPairingCode = codes ? codes[i] : async () => 'CODE' + i
+    socks.push(f); return f.sock
+  }
+  return { socks, make }
+}
+test('starting again on a linking session ends the old socket; its late close cannot wipe the new one', async () => {
+  const { socks, make } = twoSockets()
+  const m = new SessionManager({ dataDir: tmp(), reconnectDelayMs: () => 0, makeSocket: make })
+  await m.start('a', '919876543210'); socks[0].ee.emit('connection.update', { qr: 'Q' })
+  await m.start('a', '919876543210')                                           // "New code" / "Link now"
+  expect(socks[0].sock.end).toHaveBeenCalled()
+  socks[1].ee.emit('connection.update', { qr: 'Q2' }); await wait(10)
+  socks[1].ee.emit('connection.update', { connection: 'open' })
+  socks[0].ee.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 428 } } } })   // the old one dies late
+  await wait(30)
+  expect(m.socket('a')).toBe(socks[1].sock)
+  expect(m.status('a').state).toBe('open')
+  expect(socks).toHaveLength(2)                                                // and no reconnect loop was started
+})
+test('a pairing code that arrives late from a replaced socket is ignored', async () => {
+  let release!: (c: string) => void
+  const { socks, make } = twoSockets([() => new Promise<string>(r => { release = r }), async () => 'NEWCODE1'])
+  const m = new SessionManager({ dataDir: tmp(), makeSocket: make })
+  await m.start('a', '919876543210'); socks[0].ee.emit('connection.update', { qr: 'Q' }); await wait(5)
+  await m.start('a', '919876543210'); socks[1].ee.emit('connection.update', { qr: 'Q2' }); await wait(10)
+  release('OLDCODE1'); await wait(10)
+  expect(m.status('a').pairingCode).toBe('NEWCODE1')
+})
+test('start on a session that is already open does nothing', async () => {
+  const { socks, make } = twoSockets()
+  const m = new SessionManager({ dataDir: tmp(), makeSocket: make })
+  await m.start('a'); socks[0].ee.emit('connection.update', { connection: 'open' })
+  await m.start('a', '919876543210')
+  expect(socks).toHaveLength(1); expect(socks[0].sock.end).not.toHaveBeenCalled(); expect(m.status('a').state).toBe('open')
+})
