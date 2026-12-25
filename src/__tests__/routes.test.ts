@@ -56,3 +56,14 @@ test('GET session has no phone before the number is linked', async () => {
   const r = await request(createApp({ sessions: m, apiKey: () => 'k' })).get('/sessions/s').set('X-API-Key', 'k')
   expect(r.body.phone).toBeNull()
 })
+
+test('POST /sessions passes the phone and GET returns the pairing code', async () => {
+  const f = fakeSock(); (f.sock as any).requestPairingCode = async () => 'WXYZ1234'
+  const made: string[] = []
+  const m = new SessionManager({ dataDir: '/tmp/bg-r4', makeSocket: async (id) => { made.push(id); return f.sock } })
+  const app = createApp({ sessions: m, apiKey: () => 'k' })
+  expect((await request(app).post('/sessions').set('X-API-Key', 'k').send({ id: 's', phone: '+91 98765 43210' })).status).toBe(201)
+  f.ee.emit('connection.update', { qr: 'QR' }); await new Promise(r => setTimeout(r, 10))
+  const r = await request(app).get('/sessions/s').set('X-API-Key', 'k')
+  expect(r.body).toMatchObject({ state: 'qr', pairingCode: 'WXYZ1234' })
+})

@@ -9,7 +9,7 @@ const tmp = () => fs.mkdtempSync(path.join(os.tmpdir(), 'bg-'))
 test('qr → open', async () => {
   const f = fakeSock(); const m = new SessionManager({ dataDir: tmp(), makeSocket: async () => f.sock })
   await m.start('a'); f.ee.emit('connection.update', { qr: 'QR' })
-  expect(m.status('a')).toEqual({ state: 'qr', qr: 'QR', phone: null, name: null })
+  expect(m.status('a')).toEqual({ state: 'qr', qr: 'QR', phone: null, name: null, pairingCode: null })
   f.ee.emit('connection.update', { connection: 'open' })
   expect(m.status('a').state).toBe('open'); expect(m.socket('a')).toBe(f.sock)
 })
@@ -33,3 +33,29 @@ test('startAll restores sessions from disk', async () => {
   await m.startAll(); expect(ids.sort()).toEqual(['x', 'y'])
 })
 test('invalid id rejected', async () => { await expect(new SessionManager({ dataDir: tmp(), makeSocket: async () => fakeSock().sock }).start('../x')).rejects.toThrow() })
+
+test('with a phone, the first qr event requests a pairing code once and exposes it', async () => {
+  const f = fakeSock(); const ask = jest.fn(async (_p: string) => 'ABCD1234'); (f.sock as any).requestPairingCode = ask
+  const m = new SessionManager({ dataDir: tmp(), makeSocket: async () => f.sock })
+  await m.start('a', '919876543210')
+  f.ee.emit('connection.update', { qr: 'QR1' }); f.ee.emit('connection.update', { qr: 'QR2' })
+  await new Promise(r => setTimeout(r, 10))
+  expect(ask).toHaveBeenCalledTimes(1); expect(ask).toHaveBeenCalledWith('919876543210')
+  expect(m.status('a').pairingCode).toBe('ABCD1234')
+  f.ee.emit('connection.update', { connection: 'open' })
+  expect(m.status('a').pairingCode).toBeNull()
+})
+test('without a phone it never asks for a pairing code', async () => {
+  const f = fakeSock(); const ask = jest.fn(async () => 'X'); (f.sock as any).requestPairingCode = ask
+  const m = new SessionManager({ dataDir: tmp(), makeSocket: async () => f.sock })
+  await m.start('a'); f.ee.emit('connection.update', { qr: 'QR' }); await new Promise(r => setTimeout(r, 10))
+  expect(ask).not.toHaveBeenCalled(); expect(m.status('a').pairingCode).toBeNull()
+})
+test('a new socket after a close asks for a new pairing code', async () => {
+  const socks: any[] = []
+  const m = new SessionManager({ dataDir: tmp(), reconnectDelayMs: () => 0, makeSocket: async () => { const f = fakeSock(); (f.sock as any).requestPairingCode = jest.fn(async () => 'CODE' + socks.length); socks.push(f); return f.sock } })
+  await m.start('a', '919876543210'); socks[0].ee.emit('connection.update', { qr: 'Q' }); await new Promise(r => setTimeout(r, 10))
+  socks[0].ee.emit('connection.update', { connection: 'close', lastDisconnect: { error: { output: { statusCode: 428 } } } })
+  await new Promise(r => setTimeout(r, 30)); socks[1].ee.emit('connection.update', { qr: 'Q2' }); await new Promise(r => setTimeout(r, 10))
+  expect(m.status('a').pairingCode).toBe('CODE2')   // CODE1 came from the first socket
+})

@@ -10,12 +10,12 @@ export function sessionRoutes(sessions: SessionManager): Router {
   const r = Router()
   r.get('/', (_q, res) => res.json({ ok: true, sessions: sessions.list() }))
   r.post('/', async (q, res) => {
-    try { await sessions.start(String(q.body?.id ?? '')); res.status(201).json({ ok: true }) }
+    try { await sessions.start(String(q.body?.id ?? ''), q.body?.phone ? String(q.body.phone) : undefined); res.status(201).json({ ok: true }) }
     catch (e: any) { res.status(422).json({ ok: false, error: e.message }) }
   })
   r.get('/:id', async (q, res) => {
     const s = sessions.status(q.params.id)
-    res.json({ ok: true, state: s.state, qr: s.qr ? await QRCode.toDataURL(s.qr) : null, phone: s.phone, name: s.name })
+    res.json({ ok: true, state: s.state, qr: s.qr ? await QRCode.toDataURL(s.qr) : null, phone: s.phone, name: s.name, pairingCode: s.pairingCode })
   })
   r.delete('/:id', (q, res) => { sessions.remove(q.params.id); res.json({ ok: true }) })
 
