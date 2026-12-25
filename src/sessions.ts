@@ -42,6 +42,7 @@ export class SessionManager {
       if (u.connection === 'open') { entry.qr = undefined; entry.attempt = 0; this.set(id, entry, 'open') }
       if (u.connection === 'close') {
         const code = u.lastDisconnect?.error?.output?.statusCode
+        console.log(`session ${id} closed: code=${code} ${u.lastDisconnect?.error?.message ?? ''}`)
         entry.sock = undefined
         if (code === 401) {
           fs.rmSync(this.authDir(id), { recursive: true, force: true })
