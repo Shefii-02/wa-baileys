@@ -3,6 +3,7 @@ import QRCode from 'qrcode'
 import { BadPayload, parseCloudInteractive, TooManyButtons } from './mapper'
 import { remember } from './pending'
 import { sendInteractive, toJid } from './sender'
+import { assertPublicHttpsUrl, BlockedUrl } from './urlGuard'
 import { SessionManager } from './sessions'
 
 export function sessionRoutes(sessions: SessionManager): Router {
@@ -33,6 +34,7 @@ export function sessionRoutes(sessions: SessionManager): Router {
     const { to, type, url, caption } = q.body ?? {}
     if (!to || !url) return res.status(422).json({ ok: false, error: 'to and url required' })
     if (!['image', 'video', 'document'].includes(type)) return res.status(422).json({ ok: false, error: 'type must be image, video or document' })
+    try { await assertPublicHttpsUrl(String(url)) } catch (e: any) { return res.status(e instanceof BlockedUrl ? 422 : 502).json({ ok: false, error: e.message }) }
     const cap = caption ? { caption: String(caption) } : {}
     const content: any = type === 'document'
       ? { document: { url: String(url) }, mimetype: 'application/octet-stream', fileName: decodeURIComponent(String(url).split('?')[0].split('/').pop() || 'file'), ...cap }

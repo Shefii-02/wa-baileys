@@ -23,14 +23,23 @@ test('session not open → 409', async () => { const m = new SessionManager({ da
 const media = (app: any, key: string | null, body: any) => { const r = request(app).post('/sessions/s/send/media'); return (key ? r.set('X-API-Key', key) : r).send(body) }
 test('send/media image → sendMessage {image:{url},caption}', async () => {
   const { f, app } = await open()
-  const r = await media(app, 'k', { to: '+91 98765', type: 'image', url: 'https://x/y.png', caption: 'Hi' })
+  const r = await media(app, 'k', { to: '+91 98765', type: 'image', url: 'https://93.184.216.34/y.png', caption: 'Hi' })
   expect(r.body).toMatchObject({ ok: true, messageId: 'MSG1' })
-  expect(f.sent[0]).toEqual({ jid: '9198765@s.whatsapp.net', content: { image: { url: 'https://x/y.png' }, caption: 'Hi' } })
+  expect(f.sent[0]).toEqual({ jid: '9198765@s.whatsapp.net', content: { image: { url: 'https://93.184.216.34/y.png' }, caption: 'Hi' } })
 })
 test('send/media document carries a file name; bad type → 422; no key → 401', async () => {
   const { f, app } = await open()
-  await media(app, 'k', { to: '9198', type: 'document', url: 'https://x/a.pdf' })
-  expect(f.sent[0].content).toMatchObject({ document: { url: 'https://x/a.pdf' }, fileName: 'a.pdf' })
-  expect((await media(app, 'k', { to: '9198', type: 'gif', url: 'https://x' })).status).toBe(422)
-  expect((await media(app, null, { to: '9198', type: 'image', url: 'https://x' })).status).toBe(401)
+  await media(app, 'k', { to: '9198', type: 'document', url: 'https://93.184.216.34/a.pdf' })
+  expect(f.sent[0].content).toMatchObject({ document: { url: 'https://93.184.216.34/a.pdf' }, fileName: 'a.pdf' })
+  expect((await media(app, 'k', { to: '9198', type: 'gif', url: 'https://93.184.216.34' })).status).toBe(422)
+  expect((await media(app, null, { to: '9198', type: 'image', url: 'https://93.184.216.34' })).status).toBe(401)
+})
+
+test('send/media refuses non-https, localhost and private / metadata addresses', async () => {
+  const { f, app } = await open()
+  for (const url of ['http://example.com/a.png', 'https://localhost/a.png', 'https://127.0.0.1/a.png', 'https://169.254.169.254/latest/meta-data', 'https://10.0.0.5/a.png', 'https://192.168.1.2/a.png', 'https://[::1]/a.png', 'https://172.16.0.1/a.png']) {
+    const r = await media(app, 'k', { to: '9198', type: 'image', url })
+    expect([url, r.status]).toEqual([url, 422])
+  }
+  expect(f.sent).toHaveLength(0)
 })
