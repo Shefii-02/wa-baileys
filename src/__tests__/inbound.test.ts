@@ -1,4 +1,4 @@
-import { extractReply } from '../inbound'
+import { extractReply, extractText } from '../inbound'
 import { remember } from '../pending'
 
 const key = (o: any = {}) => ({ remoteJid: '9198@s.whatsapp.net', id: 'M1', fromMe: false, ...o })
@@ -13,4 +13,19 @@ test('typed number maps via pending; unrelated text and own messages ignored', (
   expect(extractReply('s', { key: key(), message: { conversation: 'hello' } })).toBeNull()
   expect(extractReply('s', { key: key({ fromMe: true }), message: { conversation: '1' } })).toBeNull()
   expect(extractReply('other', { key: key(), message: { conversation: '1' } })).toBeNull()
+})
+
+test('extractText returns plain typed text', () => {
+  expect(extractText('t', { key: key({ id: 'M7' }), message: { conversation: 'hello' } })).toEqual({ chatId: '9198@s.whatsapp.net', messageId: 'M7', text: 'hello' })
+  expect(extractText('t', { key: key(), message: { extendedTextMessage: { text: 'hi there' } } })).toMatchObject({ text: 'hi there' })
+})
+test('extractText ignores own messages, groups and empty text', () => {
+  expect(extractText('t', { key: key({ fromMe: true }), message: { conversation: 'x' } })).toBeNull()
+  expect(extractText('t', { key: key({ remoteJid: '123-456@g.us' }), message: { conversation: 'x' } })).toBeNull()
+  expect(extractText('t', { key: key(), message: { conversation: '  ' } })).toBeNull()
+})
+test('extractText is null when the text is a pending numbered option', () => {
+  remember('u', '9198@s.whatsapp.net', [{ id: 'a', title: 'Today' }])
+  expect(extractReply('u', { key: key(), message: { conversation: '1' } })).toMatchObject({ buttonId: 'a' })
+  expect(extractText('u', { key: key(), message: { conversation: '1' } })).toBeNull()
 })

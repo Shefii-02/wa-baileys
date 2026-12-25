@@ -19,3 +19,18 @@ test('native throws → text fallback reported as text', async () => {
 test('fallback disabled → 502', async () => { const { app } = await open(async (_j: string, c: any) => { if (c.buttons) throw new Error('nope') }); expect((await post(app, { to: '9', payload: btn(2), allowFallback: false })).status).toBe(502) })
 test('>3 buttons → 422', async () => { const { app } = await open(); expect((await post(app, { to: '9', payload: btn(4) })).status).toBe(422) })
 test('session not open → 409', async () => { const m = new SessionManager({ dataDir: '/tmp/bg-r2', makeSocket: async () => fakeSock().sock }); expect((await post(createApp({ sessions: m, apiKey: () => 'k' }), { to: '9', payload: btn(1) })).status).toBe(409) })
+
+const media = (app: any, key: string | null, body: any) => { const r = request(app).post('/sessions/s/send/media'); return (key ? r.set('X-API-Key', key) : r).send(body) }
+test('send/media image → sendMessage {image:{url},caption}', async () => {
+  const { f, app } = await open()
+  const r = await media(app, 'k', { to: '+91 98765', type: 'image', url: 'https://x/y.png', caption: 'Hi' })
+  expect(r.body).toMatchObject({ ok: true, messageId: 'MSG1' })
+  expect(f.sent[0]).toEqual({ jid: '9198765@s.whatsapp.net', content: { image: { url: 'https://x/y.png' }, caption: 'Hi' } })
+})
+test('send/media document carries a file name; bad type → 422; no key → 401', async () => {
+  const { f, app } = await open()
+  await media(app, 'k', { to: '9198', type: 'document', url: 'https://x/a.pdf' })
+  expect(f.sent[0].content).toMatchObject({ document: { url: 'https://x/a.pdf' }, fileName: 'a.pdf' })
+  expect((await media(app, 'k', { to: '9198', type: 'gif', url: 'https://x' })).status).toBe(422)
+  expect((await media(app, null, { to: '9198', type: 'image', url: 'https://x' })).status).toBe(401)
+})

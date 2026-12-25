@@ -27,6 +27,20 @@ export function sessionRoutes(sessions: SessionManager): Router {
     catch (e: any) { res.status(502).json({ ok: false, error: e.message }) }
   })
 
+  r.post('/:id/send/media', async (q, res) => {
+    const sock = sessions.socket(q.params.id)
+    if (!sock) return res.status(409).json({ ok: false, error: 'session not open' })
+    const { to, type, url, caption } = q.body ?? {}
+    if (!to || !url) return res.status(422).json({ ok: false, error: 'to and url required' })
+    if (!['image', 'video', 'document'].includes(type)) return res.status(422).json({ ok: false, error: 'type must be image, video or document' })
+    const cap = caption ? { caption: String(caption) } : {}
+    const content: any = type === 'document'
+      ? { document: { url: String(url) }, mimetype: 'application/octet-stream', fileName: decodeURIComponent(String(url).split('?')[0].split('/').pop() || 'file'), ...cap }
+      : { [type]: { url: String(url) }, ...cap }
+    try { const m = await sock.sendMessage(toJid(String(to)), content); res.json({ ok: true, messageId: m?.key?.id ?? '' }) }
+    catch (e: any) { res.status(502).json({ ok: false, error: e.message }) }
+  })
+
   r.post('/:id/send/interactive', async (q, res) => {
     const sock = sessions.socket(q.params.id)
     if (!sock) return res.status(409).json({ ok: false, error: 'session not open' })

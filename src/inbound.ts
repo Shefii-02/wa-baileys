@@ -19,3 +19,16 @@ export function extractReply(session: string, msg: any): Reply | null {
   const hit = text ? matchReply(text, recall(session, chatId)) : null
   return hit ? { chatId, messageId, buttonId: hit.id, title: hit.title, via: 'text' } : null
 }
+
+export type InboundText = { chatId: string; messageId: string; text: string }
+
+/** A plain typed message that is not a button choice (keyword triggers, captured answers). Own messages and groups are ignored. */
+export function extractText(session: string, msg: any): InboundText | null {
+  if (!msg || msg.key?.fromMe) return null
+  const chatId: string = msg.key?.remoteJid ?? ''
+  if (!chatId || chatId.endsWith('@g.us')) return null
+  const m = msg.message ?? {}
+  const text = String(m.conversation ?? m.extendedTextMessage?.text ?? '').trim()
+  if (!text || extractReply(session, msg)) return null
+  return { chatId, messageId: String(msg.key?.id ?? ''), text }
+}
