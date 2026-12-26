@@ -6,7 +6,7 @@ import { sendInteractive, toJid } from './sender'
 import { assertPublicHttpsUrl, BlockedUrl } from './urlGuard'
 import { SessionManager } from './sessions'
 
-export function sessionRoutes(sessions: SessionManager): Router {
+export function sessionRoutes(sessions: SessionManager, native: () => boolean = () => false): Router {
   const r = Router()
   r.get('/', (_q, res) => res.json({ ok: true, sessions: sessions.list() }))
   r.post('/', async (q, res) => {
@@ -52,7 +52,7 @@ export function sessionRoutes(sessions: SessionManager): Router {
     try { parsed = parseCloudInteractive(payload) }
     catch (e: any) { return res.status(e instanceof TooManyButtons || e instanceof BadPayload ? 422 : 500).json({ ok: false, error: e.message }) }
     try {
-      const out = await sendInteractive(sock, String(to), parsed, { allowFallback: allowFallback !== false })
+      const out = await sendInteractive(sock, String(to), parsed, { allowFallback: allowFallback !== false, native: native() })
       if (parsed.options.length) remember(q.params.id, toJid(String(to)), parsed.options)
       res.json({ ok: true, ...out })
     } catch (e: any) { res.status(502).json({ ok: false, error: e.message }) }

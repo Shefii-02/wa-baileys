@@ -4,10 +4,10 @@ import { config } from './config'
 import { sessionRoutes } from './routes'
 import { SessionManager } from './sessions'
 
-export function createApp(deps: { sessions: SessionManager; apiKey?: () => string }): Express {
+export function createApp(deps: { sessions: SessionManager; apiKey?: () => string; native?: () => boolean }): Express {
   const app = express()
   app.use(express.json({ limit: '1mb' }))
   app.get('/health', (_req, res) => res.json({ ok: true }))
-  app.use('/sessions', requireApiKey(deps.apiKey ?? (() => config.apiKey)), sessionRoutes(deps.sessions))
+  app.use('/sessions', requireApiKey(deps.apiKey ?? (() => config.apiKey)), sessionRoutes(deps.sessions, deps.native ?? (() => config.nativeButtons)))
   return app
 }

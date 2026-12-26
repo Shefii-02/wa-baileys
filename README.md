@@ -13,7 +13,7 @@ Laravel `.env`: `BAILEYS_GATEWAY_URL`, `BAILEYS_GATEWAY_KEY` (= GATEWAY_API_KEY)
 ## API (header `X-API-Key`)
 `POST /sessions {id}` · `GET /sessions` · `GET /sessions/:id` (state + QR data-URL) · `DELETE /sessions/:id`
 `POST /sessions/:id/send/text {to,text}` · `POST /sessions/:id/send/interactive {to, payload, allowFallback?}` — `payload` is the Cloud-style message `FlowMessageBuilder` produces.
-Response `mode`: `native` = real buttons were *requested* (WhatsApp may still not draw them for a non-Business recipient); `text` = numbered fallback sent ("1. Today" — reply "1" or the title).
+Response `mode`: `text` (default) = options sent as a numbered list ("1. Today" — the customer replies "1" or the title); `native` only with `GATEWAY_NATIVE_BUTTONS=1`, and only meaningful with a WhatsApp library build that can create real button/list messages (the installed `@whiskeysockets/baileys` 7.0.0-rc14 cannot: it would send the plain text without the options).
 
 ## Webhook → Laravel (`X-Signature: sha256=<hmac>`)
 `{type:'reply', session, chatId, messageId, buttonId, title, via:'native'|'text'}` and `{type:'status', session, state}`.
