@@ -44,3 +44,10 @@ test('the sender\'s WhatsApp name travels with text and replies', () => {
   expect(extractReply('n', { key: key(), pushName: 'Asha', message: { buttonsResponseMessage: { selectedButtonId: 'b', selectedDisplayText: 'B' } } })).toMatchObject({ name: 'Asha' })
   expect(extractText('n', { key: key(), message: { conversation: 'no name' } })!.name).toBeNull()
 })
+
+test('only one-to-one chats are forwarded: not groups, status updates, broadcasts or newsletters', () => {
+  for (const jid of ['123-456@g.us', 'status@broadcast', '1203630@newsletter', '99999@broadcast'])
+    expect(extractText('s', { key: key({ remoteJid: jid }), message: { conversation: 'hi' } })).toBeNull()
+  expect(extractText('s', { key: key({ remoteJid: '9198@s.whatsapp.net' }), message: { conversation: 'hi' } })).not.toBeNull()
+  expect(extractText('s', { key: key({ remoteJid: '1234567@lid' }), message: { conversation: 'hi' } })).not.toBeNull()
+})

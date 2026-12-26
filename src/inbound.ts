@@ -38,7 +38,7 @@ export type InboundText = { chatId: string; messageId: string; text: string; nam
 export function extractText(session: string, msg: any): InboundText | null {
   if (!msg || msg.key?.fromMe) return null
   const chatId: string = msg.key?.remoteJid ?? ''
-  if (!chatId || chatId.endsWith('@g.us')) return null
+  if (!/@(s\.whatsapp\.net|lid)$/.test(chatId)) return null   // one-to-one chats only: not groups, status updates, broadcasts or newsletters
   const m = unwrap(msg.message)
   const text = String(m.conversation ?? m.extendedTextMessage?.text ?? m.documentMessage?.caption ?? m.imageMessage?.caption ?? m.videoMessage?.caption ?? '').trim()
   if (!text || extractReply(session, msg)) return null
