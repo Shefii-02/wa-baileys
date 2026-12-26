@@ -16,7 +16,7 @@ test('typed number maps via pending; unrelated text and own messages ignored', (
 })
 
 test('extractText returns plain typed text', () => {
-  expect(extractText('t', { key: key({ id: 'M7' }), message: { conversation: 'hello' } })).toEqual({ chatId: '9198@s.whatsapp.net', messageId: 'M7', text: 'hello' })
+  expect(extractText('t', { key: key({ id: 'M7' }), message: { conversation: 'hello' } })).toEqual({ chatId: '9198@s.whatsapp.net', messageId: 'M7', text: 'hello', name: null })
   expect(extractText('t', { key: key(), message: { extendedTextMessage: { text: 'hi there' } } })).toMatchObject({ text: 'hi there' })
 })
 test('extractText ignores own messages, groups and empty text', () => {
@@ -37,4 +37,10 @@ test('text and button replies are found inside disappearing-message / view-once 
   expect(extractReply('w', wrapped({ buttonsResponseMessage: { selectedButtonId: 'b', selectedDisplayText: 'B' } }))).toMatchObject({ buttonId: 'b' })
   expect(extractText('w', { key: key(), message: { viewOnceMessage: { message: { conversation: 'once' } } } })).toMatchObject({ text: 'once' })
   expect(extractText('w', { key: key(), message: { documentWithCaptionMessage: { message: { documentMessage: { caption: 'invoice please' } } } } })).toMatchObject({ text: 'invoice please' })
+})
+
+test('the sender\'s WhatsApp name travels with text and replies', () => {
+  expect(extractText('n', { key: key(), pushName: 'Asha', message: { conversation: 'hello' } })).toMatchObject({ name: 'Asha' })
+  expect(extractReply('n', { key: key(), pushName: 'Asha', message: { buttonsResponseMessage: { selectedButtonId: 'b', selectedDisplayText: 'B' } } })).toMatchObject({ name: 'Asha' })
+  expect(extractText('n', { key: key(), message: { conversation: 'no name' } })!.name).toBeNull()
 })
