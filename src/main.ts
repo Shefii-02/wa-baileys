@@ -10,6 +10,8 @@ const hook = (e: object) => postWebhook(e, { url: config.webhookUrl, secret: con
 sessions.onEvent(e => {
   if (e.type === 'status') void hook(e)
   else {
+    const msg: any = e.message
+    console.log(`inbound ${e.session} from=${msg?.key?.remoteJid ?? '?'} fromMe=${!!msg?.key?.fromMe} kind=${Object.keys(msg?.message ?? {})[0] ?? 'none'}`)
     const r = extractReply(e.session, e.message)
     if (r) void hook({ type: 'reply', session: e.session, ...r })
     else { const t = extractText(e.session, e.message); if (t) void hook({ type: 'text', session: e.session, ...t }) }

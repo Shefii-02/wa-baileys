@@ -29,3 +29,12 @@ test('extractText is null when the text is a pending numbered option', () => {
   expect(extractReply('u', { key: key(), message: { conversation: '1' } })).toMatchObject({ buttonId: 'a' })
   expect(extractText('u', { key: key(), message: { conversation: '1' } })).toBeNull()
 })
+
+test('text and button replies are found inside disappearing-message / view-once wrappers', () => {
+  const wrapped = (inner: any) => ({ key: key({ id: 'W1' }), message: { ephemeralMessage: { message: inner } } })
+  expect(extractText('w', wrapped({ conversation: 'hi there' }))).toMatchObject({ messageId: 'W1', text: 'hi there' })
+  expect(extractText('w', wrapped({ extendedTextMessage: { text: 'menu' } }))).toMatchObject({ text: 'menu' })
+  expect(extractReply('w', wrapped({ buttonsResponseMessage: { selectedButtonId: 'b', selectedDisplayText: 'B' } }))).toMatchObject({ buttonId: 'b' })
+  expect(extractText('w', { key: key(), message: { viewOnceMessage: { message: { conversation: 'once' } } } })).toMatchObject({ text: 'once' })
+  expect(extractText('w', { key: key(), message: { documentWithCaptionMessage: { message: { documentMessage: { caption: 'invoice please' } } } } })).toMatchObject({ text: 'invoice please' })
+})
